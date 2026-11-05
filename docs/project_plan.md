@@ -23,14 +23,16 @@ approval. The project works without them.
 
 ## 3. Milestones
 
-| # | Milestone | Status |
-| --- | --- | --- |
-| 1 | Research and project setup (repo, template, plan) | Done |
-| 2 | Vulkan basics (GPU check, first compute shader) | Template written, not run yet |
-| 3 | In-depth architecture and study of the NVIDIA report | To do |
-| 4 | Recreate the OpenDLSS-NR results locally | Built and run with dummy weights; real output needs weights |
-| 5 | Start implementation (my own kernels, GPU vs CPU) | To do |
-| 6 | Final report | To do |
+| # | Milestone | Status | date |
+| --- | --- | --- | --- |
+| 1 | Research and project setup (repo, template, plan) | Done | Until end of October |
+| 2 | Vulkan basics (GPU check, first compute shader) | Template written | Until end of October |
+| 3 | In-depth architecture and study of the NVIDIA report | To do | November until mid-December |
+| 4 | Recreate the OpenDLSS-NR results locally | Built and run with dummy weights; real output needs weights | November to mid-December |
+| 5 | Start implementation (my own kernels, GPU vs CPU) | To do | January to May |
+| 6 | Training my simple model, visual results can not be comparable. Just for experimantation | To do | Start of May |
+| 7 | Experiments on My nvidia GPU (Windows), Handheld Gaming pc(linux) and mac to prove portability | To do | Start of May |
+| 8 | Thesis, Seminar etc | To do | Start of May |
 
 Later stretch goals, if there is time: a small U-net, cooperative matrices and FP8.
 
@@ -47,7 +49,6 @@ Later stretch goals, if there is time: a small U-net, cooperative matrices and F
 | --- | --- |
 | No access to NVIDIA weights | The main work does not need them; I can train a small model instead |
 | Cooperative matrix / FP8 not supported by the driver | Check early; the main path uses plain compute |
-| Too much work | Keep to milestones 1 to 5; the rest is optional |
 | OpenDLSS-NR code should not be copied | Write my own kernels and cite the repo where it guided the design |
 
 ## 6. Questions
