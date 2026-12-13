@@ -16,35 +16,47 @@ Core access and teaches less low-level GPU work.
 
 ## Plan
 
-| # | Milestone | Status |
-| --- | --- | --- |
-| 1 | Research, project setup, Vulkan compute template | Done |
-| 2 | Vulkan graphics basics: window, swapchain, mesh, camera | To do |
-| 3 | G-buffer and simple lighting | To do |
-| 4 | Load exported weights; GPU vs. PyTorch tests | To do |
-| 5 | Track A: neural skin shader on a scanned head | To do |
-| 6 | Track B: face enhancer (CG face → photo look) | To do |
-| 7 | Tensor Cores, evaluation, thesis | To do |
+| When | Milestone | Deliverable | Status |
+| --- | --- | --- | --- |
+| Oct–Nov 2026 | Research, project setup, Vulkan compute template | `vector_add_test` | Done |
+| 13 Dec | Window and triangle (Vulkan 1.3, dynamic rendering) | Coloured triangle, validation clean | Done |
+| 14 Dec – 3 Jan (3 weeks) | Learn the triangle code with the [Khronos tutorial](https://docs.vulkan.org/tutorial/latest/00_Introduction.html); then vertex/index buffers, uniform buffer, depth buffer, camera, load a head mesh (glTF/OBJ) with an albedo texture | Orbit camera around a textured head | To do |
+| 4 – 17 Jan (2 weeks) | G-buffer (albedo, normal, depth, mask) into offscreen images; lighting pass (Lambert/Blinn-Phong); compute pass that reads the G-buffer and writes the screen | Lit head plus a debug view per G-buffer channel | To do |
+| 18 – 31 Jan (2 weeks) | First neural pass end to end: tiny per-pixel MLP in [neural-face-training](https://github.com/mahdyfalah/neural-face-training) (G-buffer → colour, first target: the Phong result, then Cycles skin renders), export weights, compute-shader inference, GPU vs. PyTorch test | End-of-semester demo: classic vs. neural shading side by side | To do |
+| Summer semester | Track A: neural skin shader with subsurface scattering targets; Track B: face enhancer (CG face → photo look); Tensor Cores (cooperative matrix, fp16); evaluation (PSNR, SSIM, LPIPS, ms per pass); thesis | Thesis | To do |
+
+Background reading along the way (from supervisor notes): subsurface scattering for skin (GPU Gems 3 ch. 14,
+separable SSS by Jimenez et al.), global illumination as a source of training targets, and the ViennaVulkanEngine
+as a reference for how a larger Vulkan engine is structured.
 
 ## Build and run
 
-Needs the Vulkan SDK, CMake 3.19+ and Visual Studio 2022.
+Needs the Vulkan SDK, CMake 3.19+ and Visual Studio 2022. GLFW is downloaded by CMake.
 
 ```
 cmake -S . -B build
-cmake --build build --config Release
-build\Release\vulkannr.exe
+cmake --build build --config Debug
+build\Debug\vulkannr.exe          # window with a triangle; Debug builds enable the validation layer
+build\Debug\vector_add_test.exe   # GPU compute check against the CPU
 ```
-
-It currently runs `vector_add` on the GPU and checks it against the CPU.
 
 ## Layout
 
 ```
-docs/          slides, architecture, notes
-shaders/       GLSL shaders
-src/main.cpp   Vulkan host
+docs/                   slides, architecture, notes, how_the_code_works.md (walkthrough for learning)
+shaders/                GLSL shaders, compiled to build/shaders/<name>.spv
+src/main.cpp            creates the window, Vulkan context and renderer; runs the loop
+src/window.*            GLFW window and Vulkan surface
+src/vulkan_context.*    instance, validation, GPU, device, queue
+src/swapchain.*         swapchain images, recreated on resize
+src/renderer.*          frame loop: frames in flight, sync, image layouts, submit, present
+src/triangle_pass.*     pipeline and draw commands; template for later passes
+src/shader.hpp          SPIR-V loading
+tests/vector_add.cpp    compute sanity check
 ```
+
+To add a pass (mesh, G-buffer, neural), copy the shape of `TrianglePass`: build the pipeline in the constructor, add
+a `record()` method, own it in `Renderer` and call it from `Renderer::record()`.
 
 ## Progress log
 
@@ -53,3 +65,4 @@ src/main.cpp   Vulkan host
 | 2026-10-12 | Reviewed reference repos; GPU detected | First compute test |
 | 2026-10-23 | Plan and compute template | Supervisor feedback |
 | 2026-11-29 | Switched to neural face rendering; chose Vulkan; training repo created | Window and triangle |
+| 2026-12-13 | Window and triangle with Vulkan 1.3 (dynamic rendering, synchronization2, 2 frames in flight); compute check moved to `tests/` | Learn it; mesh and camera |

@@ -1,4 +1,4 @@
----
+﻿---
 marp: true
 theme: default
 paginate: true
@@ -8,67 +8,114 @@ style: |
 ---
 
 # Neural Face Rendering in Vulkan
-### Next steps
+### Progress and next steps
 
-Mahdi Falah · Supervisor: Prof. Hlavacs · November 2026
+Mahdi Falah · Supervisor: Prof. Hlavacs · December 2026
 
-**Goal:** make a computer-generated face look more like a real photo, in real time, using small neural networks
-that I train myself on public face data.
+**Since last meeting:** first window and triangle in `VulkanNR`.
+**Next:** from the triangle to a lit 3D head, then the first neural pass by end of January.
+
+---
+# Done: window and triangle
+
+<style scoped>section { font-size: 20px; }</style>
+
+![bg right:42% contain](images/triangle.png)
+
+First graphics output of `VulkanNR`, following the Khronos Vulkan tutorial.
+
+- **Window:** GLFW window + Vulkan surface
+- **Device:** RTX 4070 Ti, one queue for graphics, compute, present
+- **Swapchain:** 3 images shown in turn (vsync), rebuilt on resize
+- **Pipeline:** vertex + fragment shader; corners and colours are in the shader, the GPU blends them
+- **Frame loop:** 2 frames in flight, fences + semaphores
+- Vulkan 1.3 **dynamic rendering** (no render pass objects)
+- **Validation layer** in Debug: no errors or warnings
 
 ---
 
-# Related work: what I take over
+# Code structure
 
-| Link | What it is | Take over | Leave out |
-| --- | --- | --- | --- |
-| [Utsubo cheetah](https://utsubo-neural.utsubo.io/) | Network trained on offline renders of one asset, 60 fps in WebGPU | Train on offline renders of one asset (my head) | WebGPU / browser |
-| [Grassi clouds](https://charlesgrassi.dev/blog/neural-volumetric-clouds/) | Tiny MLP replaces one lighting term, checked against a path tracer | Replace one part only; measure error + GPU cost | Clouds, Unity/HLSL |
-| [NVIDIA blog](https://developer.nvidia.com/blog/how-to-get-started-with-neural-shading-for-your-game-or-application/) | Neural shading: Slang, cooperative vectors, neural materials | Neural material idea; Slang; Tensor Cores | Full RTXNS SDK |
-| [SIGGRAPH course](https://research.nvidia.com/labs/rtr/publication/duca2025neural/) | From MLP training basics to Tensor-Core deployment | Training tricks; cooperative matrix | Neural texture compression |
-| [Vienna engine](https://github.com/hlavacs/Vienna-WebGPU-Engine) | Supervisor's WebGPU engine with a deferred renderer | G-buffer / pass structure as reference | The engine itself (I use Vulkan) |
+Each part is a small class, so later passes plug in without touching the rest.
 
----
-
-# Decision: Vulkan instead of WebGPU
-
-| | Vulkan | WebGPU |
-| --- | --- | --- |
-| Industry use | Standard for games and engines | Mainly browser and teaching |
-| Tensor Cores (cooperative matrix) | Yes | No (only experimental) |
-| fp16, subgroups, GPU profiling | Yes, full control | Optional, limited |
-| Neural shading tools (Slang, RTXNS, NVIDIA course) | Built for Vulkan / D3D12 | Not supported |
-| Browser and Mac | Mac via MoltenVK, no browser | Yes |
-| Ready-made renderer | No, I write my own | Yes (Vienna engine) |
-
-**Why:** faster networks through Tensor Cores, and Vulkan is a skill I want to learn properly.
-**Cost:** about 1–2 extra months to write a small renderer myself.
-
----
-
-# Stack and training data
-
-**Runtime (repo `VulkanNR`):** C++20, Vulkan 1.3, GLSL / Slang, SDL3, ImGui, tinygltf, VMA
-**Training (repo `neural-face-training`):** Python, PyTorch; exports weights as `.bin` + `.json`
-
-**Data, all trained by me:**
-- Public face photos: FFHQ, CelebA-HQ (research use only)
-- 3D face fits of those photos (FLAME with DECA / EMOCA)
-- A scanned head rendered in Blender Cycles (CC BY)
-- **My own photos:** a small personal set as test data, or to fine-tune for one face.
-  No licence problems, but too few photos to train on alone.
-
-Two tasks: **A** neural skin shader on one head, **B** face enhancer (CG face → photo look)
-
----
-
-# Next steps
-
-| When | Step |
+| File | Job |
 | --- | --- |
-| Dec | Learn Vulkan graphics: window, swapchain, sync, triangle, mesh, camera |
-| Jan | G-buffer + simple lighting; first training runs in PyTorch (learning) |
-| Feb | Load my weights in Vulkan; GPU vs. PyTorch tests; Track A |
-| Mar – Apr | Track B face enhancer; Tensor Cores (cooperative matrix) |
-| May – Jun | Evaluation (quality, speed), thesis writing |
+| `window.*` | GLFW window, Vulkan surface, resize events |
+| `vulkan_context.*` | Instance, validation, GPU, device, queue |
+| `swapchain.*` | Images shown on screen; rebuilt on resize |
+| `renderer.*` | Frame loop: wait, acquire image, record, submit, present |
+| `triangle_pass.*` | Pipeline + draw commands. **Template for every later pass** |
+| `tests/vector_add.cpp` | Compute check from milestone 1 (GPU result = CPU result) |
 
-**First step now:** open a window and draw a triangle in `VulkanNR`.
+New pass (mesh, G-buffer, lighting, neural) = new class with a constructor that builds the pipeline and a
+`record()` method; the renderer calls it each frame.
+
+Full walkthrough for learning: `docs/how_the_code_works.md`
+
+---
+
+# How to run
+
+Needs: Vulkan SDK, CMake 3.19+, Visual Studio 2022 (GLFW is downloaded by CMake).
+
+```
+git clone https://github.com/mahdyfalah/VulkanNR
+cd VulkanNR
+cmake -S . -B build
+cmake --build build --config Debug
+build\Debug\vulkannr.exe          # window with the triangle (validation on)
+build\Debug\vector_add_test.exe   # compute check, prints "OK"
+```
+
+`--config Release` builds without the validation layer.
+
+---
+
+# Supervisor feedback (1 Dec) in the plan
+
+| Note | Where it goes |
+| --- | --- |
+| Follow the Khronos Vulkan tutorial | Triangle done; holidays: buffers, textures, depth, models |
+| Keep the ViennaVulkanEngine in mind | Reference for how a larger engine splits its passes; not built on |
+| Subsurface scattering | Main skin effect, and the target of the neural skin shader (Track A) |
+| Global illumination | Ground truth in Blender Cycles renders used as training data |
+| Rendering trees etc. | Not needed for faces; left out |
+
+---
+
+# Loading a 3D model (the head)
+
+**When:** last week of the holiday milestone, after vertex buffers, uniforms, textures and depth.
+Before that, a hard-coded cube is enough to test the camera.
+
+**Format: glTF 2.0 (`.glb`), loaded with tinygltf**
+- One file with mesh, normals, UVs, textures and materials
+- Blender and Sketchfab export it; the scanned head and FLAME fits can be converted to it
+- OBJ (tinyobjloader, used in the tutorial) has no proper materials; fine for a first test only
+
+**What the renderer needs from the model:** positions, normals, UVs, albedo texture.
+These later become the G-buffer, which is the network's input.
+
+---
+
+# Next milestones
+
+| When | Milestone | Shown at the end |
+| --- | --- | --- |
+| 14 Dec – 3 Jan (3 weeks) | Learn the triangle code with the tutorial; vertex/index buffers, uniform buffer, camera (GLM), depth buffer, textures; **load a head in glTF** | Camera orbiting a textured head |
+| 4 – 17 Jan (2 weeks) | **G-buffer** (albedo, normal, depth, mask) in offscreen images; **lighting pass** (Lambert / Blinn-Phong); compute pass that reads the G-buffer and writes the screen | Lit head + a view of each G-buffer channel |
+| 18 – 31 Jan (2 weeks) | **First neural pass end to end:** tiny per-pixel MLP in PyTorch (G-buffer → colour; first learns the Phong result), export weights, run it in a compute shader, compare GPU vs. PyTorch | **End-of-semester demo:** classic vs. neural shading side by side |
+
+Reading along the way: skin subsurface scattering (GPU Gems 3 ch. 14, separable SSS by Jimenez et al.).
+
+---
+
+# Next semester
+
+| Step | Content |
+| --- | --- |
+| Track A: neural skin shader | Train on Blender Cycles renders of the head with subsurface scattering and GI |
+| Track B: face enhancer | Small U-Net: CG face → photo look, trained on FFHQ / CelebA-HQ + FLAME fits |
+| Speed | Tensor Cores (cooperative matrix), fp16 |
+| Evaluation | PSNR, SSIM, LPIPS; GPU time per pass |
+| Thesis | Writing |
