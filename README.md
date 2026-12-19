@@ -55,7 +55,8 @@ export DYLD_LIBRARY_PATH=/opt/homebrew/lib
 ```
 
 The windowed app uses MoltenVK to run Vulkan over Apple's Metal API. The portability extensions are enabled
-automatically when the driver exposes them.
+automatically when the driver exposes them. If the validation layer library cannot be loaded, the app warns and
+continues without validation.
 
 ### Windows
 

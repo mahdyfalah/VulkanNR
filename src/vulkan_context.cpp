@@ -88,7 +88,20 @@ VulkanContext::VulkanContext(const Window& window) {
                                       .ppEnabledLayerNames = layers.data(),
                                       .enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
                                       .ppEnabledExtensionNames = extensions.data()};
-  instance = vk::raii::Instance(context, instanceInfo);
+  try {
+    instance = vk::raii::Instance(context, instanceInfo);
+  } catch (const vk::SystemError& error) {
+    if (!validation || error.code() != vk::make_error_code(vk::Result::eErrorLayerNotPresent)) throw;
+    std::fprintf(stderr, "validation layer could not be loaded (%s), running without it\n", error.what());
+    validation = false;
+    layers.clear();
+    extensions.pop_back();
+    instanceInfo.enabledLayerCount = 0;
+    instanceInfo.ppEnabledLayerNames = nullptr;
+    instanceInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    instanceInfo.ppEnabledExtensionNames = extensions.data();
+    instance = vk::raii::Instance(context, instanceInfo);
+  }
 
   if (validation) {
     using Severity = vk::DebugUtilsMessageSeverityFlagBitsEXT;
