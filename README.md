@@ -31,7 +31,35 @@ as a reference for how a larger Vulkan engine is structured.
 
 ## Build and run
 
-Needs the Vulkan SDK, CMake 3.19+ and Visual Studio 2022. GLFW is downloaded by CMake.
+Needs the Vulkan SDK, CMake 3.19+ and a C++20 compiler. GLFW is downloaded by CMake.
+
+### macOS (Apple Silicon)
+
+Install CMake and the Vulkan/MoltenVK tools with Homebrew:
+
+```
+brew install cmake vulkan-loader molten-vk shaderc vulkan-validationlayers
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --config Debug
+```
+
+Homebrew installs MoltenVK's driver manifest and the validation layer library outside the default search paths, so set
+these environment variables when running:
+
+```
+export VK_DRIVER_FILES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json
+export VK_LAYER_PATH=/opt/homebrew/share/vulkan/explicit_layer.d
+export DYLD_LIBRARY_PATH=/opt/homebrew/lib
+./build/vulkannr
+./build/vector_add_test
+```
+
+The windowed app uses MoltenVK to run Vulkan over Apple's Metal API. The portability extensions are enabled
+automatically when the driver exposes them.
+
+### Windows
+
+Install the Vulkan SDK and Visual Studio 2022, then build and run:
 
 ```
 cmake -S . -B build

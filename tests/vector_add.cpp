@@ -1,6 +1,7 @@
 // Minimal Vulkan compute host: c = a + b on the GPU, checked against the CPU.
 #include <vulkan/vulkan.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -57,6 +58,22 @@ int main() {
   app.apiVersion = VK_API_VERSION_1_3;
   VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   instanceInfo.pApplicationInfo = &app;
+
+  uint32_t extensionCount = 0;
+  VK_CHECK(vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr));
+  std::vector<VkExtensionProperties> availableExtensions(extensionCount);
+  VK_CHECK(vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, availableExtensions.data()));
+  const bool portabilityEnumeration = std::any_of(
+      availableExtensions.begin(), availableExtensions.end(), [](const VkExtensionProperties& extension) {
+        return std::strcmp(extension.extensionName, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0;
+      });
+  const char* portabilityExtension = VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME;
+  if (portabilityEnumeration) {
+    instanceInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    instanceInfo.enabledExtensionCount = 1;
+    instanceInfo.ppEnabledExtensionNames = &portabilityExtension;
+  }
+
   VkInstance instance;
   VK_CHECK(vkCreateInstance(&instanceInfo, nullptr, &instance));
 
@@ -87,6 +104,20 @@ int main() {
   VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
   deviceInfo.queueCreateInfoCount = 1;
   deviceInfo.pQueueCreateInfos = &queueInfo;
+  uint32_t deviceExtensionCount = 0;
+  VK_CHECK(vkEnumerateDeviceExtensionProperties(gpu, nullptr, &deviceExtensionCount, nullptr));
+  std::vector<VkExtensionProperties> availableDeviceExtensions(deviceExtensionCount);
+  VK_CHECK(vkEnumerateDeviceExtensionProperties(gpu, nullptr, &deviceExtensionCount,
+                                                availableDeviceExtensions.data()));
+  const bool portabilitySubset = std::any_of(
+      availableDeviceExtensions.begin(), availableDeviceExtensions.end(), [](const VkExtensionProperties& extension) {
+        return std::strcmp(extension.extensionName, "VK_KHR_portability_subset") == 0;
+      });
+  if (portabilitySubset) {
+    const char* extension = "VK_KHR_portability_subset";
+    deviceInfo.enabledExtensionCount = 1;
+    deviceInfo.ppEnabledExtensionNames = &extension;
+  }
   VkDevice device;
   VK_CHECK(vkCreateDevice(gpu, &deviceInfo, nullptr, &device));
   VkQueue queue;

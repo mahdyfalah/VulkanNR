@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 Window::Window(uint32_t width, uint32_t height, const char* title) {
+  glfwInitVulkanLoader(vkGetInstanceProcAddr);
   if (!glfwInit()) throw std::runtime_error("glfwInit failed");
   glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
   window_ = glfwCreateWindow(static_cast<int>(width), static_cast<int>(height), title, nullptr, nullptr);

@@ -33,12 +33,24 @@ bool hasLayer(const vk::raii::Context& context, const char* name) {
                      [&](const vk::LayerProperties& l) { return std::strcmp(l.layerName, name) == 0; });
 }
 
+bool hasInstanceExtension(const vk::raii::Context& context, const char* name) {
+  auto extensions = context.enumerateInstanceExtensionProperties();
+  return std::any_of(extensions.begin(), extensions.end(),
+                     [&](const vk::ExtensionProperties& e) { return std::strcmp(e.extensionName, name) == 0; });
+}
+
 bool hasDeviceExtensions(const vk::raii::PhysicalDevice& gpu) {
   auto available = gpu.enumerateDeviceExtensionProperties();
   return std::all_of(kDeviceExtensions.begin(), kDeviceExtensions.end(), [&](const char* name) {
     return std::any_of(available.begin(), available.end(),
                        [&](const vk::ExtensionProperties& e) { return std::strcmp(e.extensionName, name) == 0; });
   });
+}
+
+bool hasDeviceExtension(const vk::raii::PhysicalDevice& gpu, const char* name) {
+  auto extensions = gpu.enumerateDeviceExtensionProperties();
+  return std::any_of(extensions.begin(), extensions.end(),
+                     [&](const vk::ExtensionProperties& e) { return std::strcmp(e.extensionName, name) == 0; });
 }
 
 std::optional<uint32_t> findQueueFamily(const vk::raii::PhysicalDevice& gpu, const vk::raii::SurfaceKHR& surface) {
@@ -61,11 +73,17 @@ VulkanContext::VulkanContext(const Window& window) {
   vk::ApplicationInfo appInfo{.pApplicationName = "VulkanNR", .pEngineName = "VulkanNR", .apiVersion = vk::ApiVersion13};
   std::vector<const char*> layers;
   std::vector<const char*> extensions = window.requiredInstanceExtensions();
+  vk::InstanceCreateFlags instanceFlags{};
+  if (hasInstanceExtension(context, vk::KHRPortabilityEnumerationExtensionName)) {
+    extensions.push_back(vk::KHRPortabilityEnumerationExtensionName);
+    instanceFlags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
+  }
   if (validation) {
     layers.push_back(kValidationLayer);
     extensions.push_back(vk::EXTDebugUtilsExtensionName);
   }
-  vk::InstanceCreateInfo instanceInfo{.pApplicationInfo = &appInfo,
+  vk::InstanceCreateInfo instanceInfo{.flags = instanceFlags,
+                                      .pApplicationInfo = &appInfo,
                                       .enabledLayerCount = static_cast<uint32_t>(layers.size()),
                                       .ppEnabledLayerNames = layers.data(),
                                       .enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
@@ -101,6 +119,10 @@ VulkanContext::VulkanContext(const Window& window) {
   physicalDevice = gpus[*best];
   std::printf("GPU: %s\n", physicalDevice.getProperties().deviceName.data());
 
+  std::vector<const char*> deviceExtensions = kDeviceExtensions;
+  if (hasDeviceExtension(physicalDevice, "VK_KHR_portability_subset"))
+    deviceExtensions.push_back("VK_KHR_portability_subset");
+
   // Vulkan 1.3 core features: render without render pass objects, and the simpler barrier/submit API.
   vk::StructureChain<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan13Features> features{
       {}, {.synchronization2 = vk::True, .dynamicRendering = vk::True}};
@@ -109,8 +131,8 @@ VulkanContext::VulkanContext(const Window& window) {
   vk::DeviceCreateInfo deviceInfo{.pNext = &features.get<vk::PhysicalDeviceFeatures2>(),
                                   .queueCreateInfoCount = 1,
                                   .pQueueCreateInfos = &queueInfo,
-                                  .enabledExtensionCount = static_cast<uint32_t>(kDeviceExtensions.size()),
-                                  .ppEnabledExtensionNames = kDeviceExtensions.data()};
+                                  .enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size()),
+                                  .ppEnabledExtensionNames = deviceExtensions.data()};
   device = vk::raii::Device(physicalDevice, deviceInfo);
   queue = vk::raii::Queue(device, queueFamily, 0);
 }
